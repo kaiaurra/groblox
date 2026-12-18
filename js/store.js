@@ -58,8 +58,35 @@ const fresh = () => ({
   friends: ['u0', 'u3'], requests: ['u5', 'u7'], sent: [], likes: {}, visits: {}, best: {}, tutorial: false
 });
 export let state = (() => { try { const s = JSON.parse(localStorage.getItem(KEY)); if (s && s.v === 1) return { ...fresh(), ...s }; } catch (e) { } return fresh(); })();
+const base = fresh();
+state = {
+  ...base,
+  ...state,
+  me: { ...base.me, ...(state.me || {}), avatar: { ...base.me.avatar, ...((state.me && state.me.avatar) || {}) } },
+  stats: {
+    coins: (state.stats && state.stats.coins) || 0,
+    chats: (state.stats && state.stats.chats) || 0,
+    wins: (state.stats && state.stats.wins) || 0,
+    clean: (state.stats && state.stats.clean) || 0,
+    sprint: (state.stats && state.stats.sprint) || 0,
+    emotes: { ...((state.stats && state.stats.emotes) || {}) }
+  },
+  badges: { ...(state.badges || {}) },
+  likes: { ...(state.likes || {}) },
+  visits: { ...(state.visits || {}) },
+  best: { ...(state.best || {}) },
+  groups: Array.isArray(state.groups) ? state.groups : base.groups,
+  projects: Array.isArray(state.projects) ? state.projects : [],
+  published: Array.isArray(state.published) ? state.published : [],
+  ugc: Array.isArray(state.ugc) ? state.ugc : [],
+  owned: Array.isArray(state.owned) ? state.owned : base.owned,
+  friends: Array.isArray(state.friends) ? state.friends : base.friends,
+  requests: Array.isArray(state.requests) ? state.requests : base.requests,
+  sent: Array.isArray(state.sent) ? state.sent : []
+};
+delete state.avatar;
 let tm = 0;
-export function save() { clearTimeout(tm); tm = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { } }, 150); }
+export function save() { clearTimeout(tm); tm = setTimeout(() => { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) { document.dispatchEvent(new CustomEvent('groblox:storage-error', { detail: String(e && e.message || e) })); } }, 150); }
 export function resetAll() { try { localStorage.removeItem(KEY); } catch (e) { } location.hash = '#/home'; location.reload(); }
 
 // ---------- lookups ----------

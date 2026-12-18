@@ -1,9 +1,10 @@
 import * as P from './pages.js';
-import { state, save, simulateSales, newProject } from './store.js';
+import { state, save, simulateSales, gameById } from './store.js';
 import { hydrateCanvases, drawAvatar, drawThumb, LOGO } from './art.js';
-import { esc, $, $$, toast, num } from './ui.js';
+import { esc, $, $$, toast, num, modal } from './ui.js';
 import { openStudio } from './studio.js';
 import { initChat, refreshChat } from './chat.js';
+import { launch } from './play.js';
 
 const view = $('#view'), top = $('#top'), side = $('#side');
 const NAV = [['home', 'Home'], ['discover', 'Discover'], ['avatar', 'Avatar'], ['catalog', 'Catalog'], ['groups', 'Groups'], ['create', 'Create'], ['friends', 'Friends']];
@@ -28,6 +29,7 @@ function topbar(route) {
 }
 function setBal() { const b = $('#balv'); if (b) b.textContent = num(state.grobits); }
 document.addEventListener('groblox:balance', setBal);
+document.addEventListener('groblox:storage-error', e => toast('Could not save progress on this device: ' + (e.detail || 'storage unavailable'), 'bad'));
 
 function render() {
   const [, r = 'home', a = '', b = ''] = H().split('/'); const route = r || 'home';
@@ -68,3 +70,15 @@ document.addEventListener('click', e => { const a = e.target.closest('a[href^="#
 const sales = simulateSales(); render(); initChat(P.getters);
 if (sales.total) toast(`Your UGC sold ${sales.sales} time${sales.sales > 1 ? 's' : ''} while you were away: +${sales.total} G$`, 'good');
 setInterval(() => { const s = simulateSales(); if (s.total) { toast(`UGC sale! +${s.total} G$`, 'good'); setBal(); } }, 60000);
+const autoPlayId = new URLSearchParams(location.search).get('play');
+if (autoPlayId) {
+  const game = gameById(autoPlayId);
+  if (game) launch(game, { onClose: refresh });
+}
+if (!state.tutorial) setTimeout(() => {
+  modal({
+    title: 'Welcome to Groblox',
+    html: '<p><b>Move:</b> WASD or the arrow keys<br><b>Jump:</b> Space<br><b>Sprint:</b> Shift<br><b>Look:</b> drag the game view<br><b>Chat and emotes:</b> press / or 1-5</p><p>Open the menu anytime—<b>the game keeps running</b> so multiplayer stays in sync.</p>',
+    actions: [{ label: 'Let’s play', primary: true, onClick() { state.tutorial = true; save(); } }]
+  });
+}, 300);

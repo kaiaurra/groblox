@@ -138,7 +138,7 @@ export function groupPage(id) {
 export const ctab = { t: 'games' };
 export function create() {
   const ps = state.projects, its = state.ugc;
-  const games = `<div class="btns"><button class="btn primary" data-act="newproj">New game in Studio</button></div><div class="list">${ps.map(p => { const pub = p.publishedId && state.published.find(x => x.id === p.publishedId); return `<div class="frow proj"><canvas data-pthumb="${p.id}" width="160" height="100"></canvas><div class="grow"><b>${esc(p.name)}</b><small>${p.parts.length} parts &middot; edited ${ago(p.updated)} &middot; ${pub ? 'Published' : 'Draft'}</small></div><div class="btns"><a class="btn sm primary" href="#/studio/${p.id}">Open</a>${pub ? `<a class="btn sm" href="#/game/${pub.id}">View page</a>` : ''}<button class="btn sm ghost danger" data-act="delproj" data-id="${p.id}">Delete</button></div></div>`; }).join('') || '<p class="empty">No games yet. Studio lets you build 3D worlds and script them with code.</p>'}</div>`;
+  const games = `<div class="btns"><button class="btn primary" data-act="newproj">New game in Studio</button><button class="btn" data-act="importproj">Import project</button></div><div class="list">${ps.map(p => { const pub = p.publishedId && state.published.find(x => x.id === p.publishedId); return `<div class="frow proj"><canvas data-pthumb="${p.id}" width="160" height="100"></canvas><div class="grow"><b>${esc(p.name)}</b><small>${p.parts.length} parts &middot; edited ${ago(p.updated)} &middot; ${pub ? 'Published' : 'Draft'}</small></div><div class="btns"><a class="btn sm primary" href="#/studio/${p.id}">Open</a>${pub ? `<a class="btn sm" href="#/game/${pub.id}">View page</a>` : ''}<button class="btn sm" data-act="exportproj" data-id="${p.id}">Export</button><button class="btn sm ghost danger" data-act="delproj" data-id="${p.id}">Delete</button></div></div>`; }).join('') || '<p class="empty">No games yet. Studio lets you build 3D worlds and script them with code.</p>'}</div>`;
   const items = `<div class="note"><b>What is UGC?</b> User-generated content is stuff players design and sell, like shirts and hats. Paint yours below, publish it for 10 G$, and you earn 70% of each sale. Shoppers here are simulated, so earnings accrue while you are away.</div><div class="btns"><button class="btn primary" data-act="newitem" data-t="shirt">Design a shirt</button><button class="btn primary" data-act="newitem" data-t="accessory">Design a hat or accessory</button></div><div class="grid g-items">${its.map(i => `<div class="icard"><a class="ic-art" href="#/item/${i.id}"><canvas data-item="${i.id}" width="200" height="170"></canvas></a><div class="ic-b"><b>${esc(i.name)}</b><small>${i.price} G$ &middot; sold ${i.sold || 0}</small><div class="ic-r"><span class="price">+${(i.sold || 0) * Math.floor(i.price * .7)} G$</span><button class="btn sm ghost danger" data-act="delitem" data-id="${i.id}">Remove</button></div></div></div>`).join('') || '<p class="empty">You have not made any items yet.</p>'}</div>${state.earned ? `<p class="muted">Lifetime UGC earnings: ${state.earned} G$</p>` : ''}`;
   return head('Create', 'Build games with code, and design items for the catalog.') + `<div class="chips tabs"><button class="chip ${ctab.t === 'games' ? 'on' : ''}" data-act="ctab" data-id="games">Games (Groblox Studio)</button><button class="chip ${ctab.t === 'items' ? 'on' : ''}" data-act="ctab" data-id="items">UGC items</button></div>${ctab.t === 'games' ? games : items}`;
 }
@@ -184,6 +184,33 @@ export const acts = {
   },
   ctab(el) { ctab.t = el.dataset.id; rerender(); },
   newproj() { const p = S.newProject('Game ' + (state.projects.length + 1)); location.hash = '#/studio/' + p.id; },
+  exportproj(el) {
+    const p = S.projectById(el.dataset.id); if (!p) return;
+    const blob = new Blob([JSON.stringify({ format: 'groblox-project', version: 1, project: p }, null, 2)], { type: 'application/json' });
+    const url = URL.createObjectURL(blob), a = document.createElement('a');
+    a.href = url; a.download = (p.name || 'groblox-project').replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '') + '.groblox.json';
+    document.body.appendChild(a); a.click(); a.remove(); URL.revokeObjectURL(url);
+    toast('Project exported', 'good');
+  },
+  importproj() {
+    modal({
+      title: 'Import a Groblox project',
+      html: '<label class="fl">Project JSON<textarea id="import-json" class="in" rows="12" placeholder="{ &quot;format&quot;: &quot;groblox-project&quot;, ... }"></textarea></label>',
+      actions: [{ label: 'Cancel', onClick() { } }, { label: 'Import', primary: true, onClick(m) {
+        try {
+          const data = JSON.parse(m.querySelector('#import-json').value);
+          const p = data.project || data;
+          if (!p || p.format === 'groblox-project' && data.project == null) throw new Error('Invalid project');
+          if (!Array.isArray(p.parts)) throw new Error('The project must contain a parts array.');
+          const copy = S.newProject(p.name || 'Imported game');
+          copy.parts = p.parts.map(part => ({ ...part, id: part.id || S.uidGen('p') }));
+          copy.script = typeof p.script === 'string' ? p.script : '';
+          copy.settings = p.settings && typeof p.settings === 'object' ? p.settings : {};
+          S.save(); toast('Project imported', 'good'); location.hash = '#/studio/' + copy.id;
+        } catch (err) { toast(err.message || 'Could not import project.', 'bad'); return false; }
+      } }]
+    });
+  },
   delproj(el) { confirmBox('Delete project', 'This deletes the Studio project. A published copy stays live until you unpublish it.', 'Delete', () => { state.projects = state.projects.filter(p => p.id !== el.dataset.id); S.save(); rerender(); }); },
   delitem(el) { confirmBox('Remove item', 'It leaves the catalog. People who own it keep it.', 'Remove', () => { state.ugc = state.ugc.filter(i => i.id !== el.dataset.id); S.save(); rerender(); }); },
   newitem(el) { openMaker(el.dataset.t); }

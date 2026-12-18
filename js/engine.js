@@ -1,8 +1,8 @@
 import { itemById, itemSize } from './store.js';
 import { createSocial, emotePose, emoteLen } from './social.js';
-const CDN = 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const LOCAL = '../vendor/three.module.js';
 let threeP;
-export function loadThree() { if (!threeP) { const q = new URLSearchParams(location.search).get('three'); threeP = import(q || CDN); } return threeP; }
+export function loadThree() { if (!threeP) { const q = new URLSearchParams(location.search).get('three'); threeP = import(q || LOCAL); } return threeP; }
 
 export const KIND_DEFAULT = {
   block: { color: '#5fb8ff', collide: true, w: 6, h: 1.2, d: 6 }, lava: { color: '#ff4d4d', collide: true, w: 6, h: 1.2, d: 6 },
@@ -205,31 +205,38 @@ export async function createRuntime(o) {
   function frame(now) {
     if (dead) return; raf = requestAnimationFrame(frame);
     const dt = Math.min((now - last) / 1000, 1 / 30); last = now; if (!finished) t = (now - started) / 1000;
-    // movers + timers + ticks
-    for (const P of parts) { if (P.dead || !P.move) continue; const m = P.move, off = Math.sin(t * (m.speed || 1) + (m.phase || 0)) * (m.amp || 2); if (m.axis === 'y') P.y = P.by + off; else if (m.axis === 'z') P.z = P.bz + off; else P.x = P.bx + off; sync(P); }
-    for (let i = timers.length - 1; i >= 0; i--) { const tm = timers[i]; tm.left -= dt; if (tm.left <= 0) { safe(tm.f); if (tm.once) timers.splice(i, 1); else tm.left += tm.every; } }
-    tickFns.forEach(f => safe(f, dt, t));
-    for (const P of parts) { P.dx = P.x - P.px; P.dy = P.y - P.py; P.dz = P.z - P.pz; P.px = P.x; P.py = P.y; P.pz = P.z; }
+    // The menu never pauses multiplayer gameplay. Only a finished run freezes
+    // player movement and scripted timers.
+    let sprint = false;
+    if (!finished) {
+      for (const P of parts) { if (P.dead || !P.move) continue; const m = P.move, off = Math.sin(t * (m.speed || 1) + (m.phase || 0)) * (m.amp || 2); if (m.axis === 'y') P.y = P.by + off; else if (m.axis === 'z') P.z = P.bz + off; else P.x = P.bx + off; sync(P); }
+      for (let i = timers.length - 1; i >= 0; i--) { const tm = timers[i]; tm.left -= dt; if (tm.left <= 0) { safe(tm.f); if (tm.once) timers.splice(i, 1); else tm.left += tm.every; } }
+      tickFns.forEach(f => safe(f, dt, t));
+      for (const P of parts) { P.dx = P.x - P.px; P.dy = P.y - P.py; P.dz = P.z - P.pz; P.px = P.x; P.py = P.y; P.pz = P.z; }
+    }
     // input
     const fx = -Math.sin(yaw), fz = -Math.cos(yaw), rx = -fz, rz = fx;
     const ix = ((keys.KeyD || keys.ArrowRight || tk.right) ? 1 : 0) - ((keys.KeyA || keys.ArrowLeft || tk.left) ? 1 : 0), iz = ((keys.KeyW || keys.ArrowUp || tk.up) ? 1 : 0) - ((keys.KeyS || keys.ArrowDown || tk.down) ? 1 : 0);
     let mx = rx * ix + fx * iz, mz = rz * ix + fz * iz; const ml = Math.hypot(mx, mz); if (ml > 1) { mx /= ml; mz /= ml; }
     const jn = keys.Space || tk.jump, wantJump = jn && !prevJump; prevJump = jn;
-    if (pl.onGround && pl.ground && !pl.ground.dead) { pl.x += pl.ground.dx; pl.y += pl.ground.dy; pl.z += pl.ground.dz; }
-    if (wantJump && pl.onGround) { pl.vy = pl.jump; pl.onGround = false; pl.ground = null; beep(520, .08, 'square', .035); }
-    if (ml > 0.01) pl.facing = lerpA(pl.facing, Math.atan2(mx, mz), 1 - Math.pow(0.0005, dt));
-    const sprint = (keys.ShiftLeft || keys.ShiftRight || tk.sprint) && ml > 0.01 && pl.onGround, spd = pl.speed * (sprint ? 1.55 : 1);
-    if (sprint) { sprintAcc += dt; if (sprintAcc >= 1) { sprintAcc -= 1; o.onEvent && o.onEvent('sprint'); } }
-    if (ml > 0.01 || wantJump) emo = null;
-    sweep('x', mx * spd * dt); sweep('z', mz * spd * dt);
-    pl.vy = Math.max(pl.vy - gravity * dt, -55); pl.onGround = false; pl.ground = null; sweep('y', pl.vy * dt);
-    if (pl.y < voidY + 2) kill('Fell into the void!');
-    // touches
-    const pb = pbox(), E = 0.08;
-    for (const P of parts) {
-      if (P.dead) continue; const b = aabb(P);
-      const hit = pb.minx < b.maxx + E && pb.maxx > b.minx - E && pb.miny < b.maxy + E && pb.maxy > b.miny - E && pb.minz < b.maxz + E && pb.maxz > b.minz - E;
-      if (hit) { if (!P.inside) { P.inside = true; onEnter(P); } if (P.kind === 'lava') kill('Ouch, lava!'); } else P.inside = false;
+    if (!finished) {
+      if (pl.onGround && pl.ground && !pl.ground.dead) { pl.x += pl.ground.dx; pl.y += pl.ground.dy; pl.z += pl.ground.dz; }
+      if (wantJump && pl.onGround) { pl.vy = pl.jump; pl.onGround = false; pl.ground = null; beep(520, .08, 'square', .035); }
+      if (ml > 0.01) pl.facing = lerpA(pl.facing, Math.atan2(mx, mz), 1 - Math.pow(0.0005, dt));
+      sprint = (keys.ShiftLeft || keys.ShiftRight || tk.sprint) && ml > 0.01 && pl.onGround;
+      const spd = pl.speed * (sprint ? 1.55 : 1);
+      if (sprint) { sprintAcc += dt; if (sprintAcc >= 1) { sprintAcc -= 1; o.onEvent && o.onEvent('sprint'); } }
+      if (ml > 0.01 || wantJump) emo = null;
+      sweep('x', mx * spd * dt); sweep('z', mz * spd * dt);
+      pl.vy = Math.max(pl.vy - gravity * dt, -55); pl.onGround = false; pl.ground = null; sweep('y', pl.vy * dt);
+      if (pl.y < voidY + 2) kill('Fell into the void!');
+      // touches
+      const pb = pbox(), E = 0.08;
+      for (const P of parts) {
+        if (P.dead) continue; const b = aabb(P);
+        const hit = pb.minx < b.maxx + E && pb.maxx > b.minx - E && pb.miny < b.maxy + E && pb.maxy > b.miny - E && pb.minz < b.maxz + E && pb.maxz > b.minz - E;
+        if (hit) { if (!P.inside) { P.inside = true; onEnter(P); } if (P.kind === 'lava') kill('Ouch, lava!'); } else P.inside = false;
+      }
     }
     // visuals
     av.group.position.set(pl.x, pl.y, pl.z); av.group.rotation.y = pl.facing;
