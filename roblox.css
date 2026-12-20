@@ -100,6 +100,14 @@ body.in-studio .foot,body.in-studio .side,body.in-studio .chat{display:none}
 .srv small{display:block;color:#b8bac0}.srv>div:first-child{flex:1}
 .bar{height:6px;background:#393b3d;border-radius:3px;margin-top:8px;overflow:hidden}.bar i{display:block;height:100%;background:#00b06f}
 .stats b{font-family:Fredoka,sans-serif}
+.studio-launch{display:flex;align-items:center;justify-content:space-between;gap:20px;flex-wrap:wrap;margin:8px 0 24px;padding:20px 22px;background:linear-gradient(115deg,#203f82,#24314b 65%,#28304a);border:1px solid #3c5a94;border-radius:12px}
+.studio-launch>div:first-child{max-width:560px}
+.studio-launch .eyebrow{color:#9fc3ff}
+.studio-launch h2{margin:2px 0 4px;font-size:23px}
+.studio-launch p{margin:0;color:#d0d8e6;line-height:1.45}
+.studio-launch .btns{margin:0}
+.studio-launch .btn.ghost{border-color:#63738e}
+@media(max-width:640px){.studio-launch{padding:16px}.studio-launch .btns{width:100%}.studio-launch .btns>*{flex:1}}
 /* misc surfaces */
 .shout,.note,.post,.post-new{background:var(--card);border:0;border-radius:10px}
 .sw{border-color:#4a4d51}.sw.on{outline:2px solid #fff;outline-offset:2px}

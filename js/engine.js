@@ -8,6 +8,7 @@ export const KIND_DEFAULT = {
   block: { color: '#5fb8ff', collide: true, w: 6, h: 1.2, d: 6 }, lava: { color: '#ff4d4d', collide: true, w: 6, h: 1.2, d: 6 },
   checkpoint: { color: '#fff3a3', collide: true, w: 6, h: 1.2, d: 6 }, goal: { color: '#ffb703', collide: true, w: 10, h: 1.2, d: 10 },
   coin: { color: '#ffd23f', collide: false, w: 1, h: 1, d: 1 }, spawn: { color: '#06d6a0', collide: true, w: 8, h: 1.2, d: 8 },
+  mesh: { color: '#5fb8ff', collide: true, w: 1, h: 1, d: 1 },
   decor: { color: '#3fbf6a', collide: false, w: 3, h: 3, d: 3 }
 };
 const EMISSIVE = { lava: 0.4, goal: 0.25, coin: 0.45 };
@@ -21,7 +22,15 @@ let boxGeo, cylGeo;
 export function makePartMesh(T, P) {
   boxGeo = boxGeo || new T.BoxGeometry(1, 1, 1); cylGeo = cylGeo || new T.CylinderGeometry(0.5, 0.5, 0.16, 24);
   let m;
-  if (P.kind === 'coin') { m = new T.Mesh(cylGeo, partMat(T, P.color, 'coin')); m.rotation.x = Math.PI / 2; }
+  if (P.kind === 'mesh' && P.meshData) {
+    const geo = new T.BufferGeometry();
+    geo.setAttribute('position', new T.Float32BufferAttribute(P.meshData.vertices, 3));
+    geo.setIndex(P.meshData.indices);
+    geo.computeVertexNormals();
+    m = new T.Mesh(geo, partMat(T, P.color, 'mesh'));
+    m.userData.ownedGeometry = true;
+  }
+  else if (P.kind === 'coin') { m = new T.Mesh(cylGeo, partMat(T, P.color, 'coin')); m.rotation.x = Math.PI / 2; }
   else { m = new T.Mesh(boxGeo, partMat(T, P.color, P.kind)); m.scale.set(P.w, P.h, P.d); }
   m.position.set(P.x, P.y, P.z); m.castShadow = true; m.receiveShadow = true; return m;
 }

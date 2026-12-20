@@ -7,7 +7,7 @@ import { initChat, refreshChat } from './chat.js';
 import { launch } from './play.js';
 
 const view = $('#view'), top = $('#top'), side = $('#side');
-const NAV = [['home', 'Home'], ['discover', 'Discover'], ['avatar', 'Avatar'], ['catalog', 'Catalog'], ['groups', 'Groups'], ['create', 'Create'], ['friends', 'Friends']];
+const NAV = [['home', 'Home'], ['discover', 'Discover'], ['avatar', 'Avatar'], ['catalog', 'Catalog'], ['groups', 'Groups'], ['create', 'Studio'], ['friends', 'Friends']];
 const ICO = {
   home: '<path d="M3 11l9-8 9 8v10h-6v-6H9v6H3z"/>', discover: '<path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm4.5 5.5l-2 6.5-6.5 2 2-6.5z"/>',
   avatar: '<path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-5 0-9 2.5-9 6v2h18v-2c0-3.5-4-6-9-6z"/>', catalog: '<path d="M4 7l2-4h12l2 4v2a3 3 0 0 1-3 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-1 0zM5 12h14v9H5z"/>',
@@ -34,8 +34,9 @@ document.addEventListener('groblox:storage-error', e => toast('Could not save pr
 function render() {
   const [, r = 'home', a = '', b = ''] = H().split('/'); const route = r || 'home';
   if (closeStudio) { closeStudio(); closeStudio = null; }
-  document.body.classList.toggle('in-studio', route === 'studio');
-  if (route === 'studio') { top.innerHTML = ''; side.innerHTML = ''; view.className = 'view studio-view'; closeStudio = null; openStudio(view, a, () => { location.hash = '#/create'; }).then(c => { closeStudio = c; }); return; }
+  const inStudio = route === 'studio' || route === 'studio-lite';
+  document.body.classList.toggle('in-studio', inStudio);
+  if (inStudio) { top.innerHTML = ''; side.innerHTML = ''; view.className = 'view studio-view'; closeStudio = null; openStudio(view, a, () => { location.hash = '#/create'; }, route === 'studio-lite').then(c => { closeStudio = c; }); return; }
   view.className = 'view';
   topbar(route === 'item' ? 'catalog' : route);
   const pages = { home: P.home, discover: P.discover, game: () => P.gamePage(a), avatar: P.avatar, catalog: P.catalog, item: () => P.itemPage(a), groups: P.groups, group: () => P.groupPage(a), create: () => { if (a === 'items') P.ctab.t = 'items'; return P.create(); }, friends: P.friends, profile: () => P.profile(a || 'me') };
@@ -49,7 +50,7 @@ function after() {
   const cq = $('#cq'); if (cq) { cq.oninput = () => { P.cat.q = cq.value; $('#clist').innerHTML = P.catList(); hydrateCanvases($('#clist'), P.getters); }; $('#csort').onchange = e => { P.cat.sort = e.target.value; $('#clist').innerHTML = P.catList(); hydrateCanvases($('#clist'), P.getters); }; }
   setBal();
 }
-function refresh() { const sy = window.scrollY; const [, r = 'home'] = H().split('/'); if (r === 'studio') return; render(); window.scrollTo(0, sy); }
+function refresh() { const sy = window.scrollY; const [, r = 'home'] = H().split('/'); if (r === 'studio' || r === 'studio-lite') return; render(); window.scrollTo(0, sy); }
 P.setRerender(refresh);
 
 document.addEventListener('click', e => {

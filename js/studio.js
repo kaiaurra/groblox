@@ -4,8 +4,10 @@ import { launch } from './play.js';
 import { esc, toast, modal, $, $$ } from './ui.js';
 import { LOGO_MARK } from './art.js';
 import { studioPlus } from './studio_plus.js';
+import { parseOBJ, serializeOBJ } from './obj.js';
 
-const KINDS = [['block', 'Block'], ['lava', 'Lava'], ['checkpoint', 'Checkpoint'], ['goal', 'Goal'], ['coin', 'Coin'], ['spawn', 'Spawn'], ['decor', 'Decor']];
+const KINDS = [['block', 'Block'], ['lava', 'Lava'], ['checkpoint', 'Checkpoint'], ['goal', 'Goal'], ['coin', 'Coin'], ['spawn', 'Spawn'], ['decor', 'Decor'], ['mesh', 'Mesh']];
+const ADD_KINDS = KINDS.filter(([kind]) => kind !== 'mesh');
 const TEMPLATES = {
   'Rising lava': `// Lava that rises. Name a Lava part "Tide" first.\nconst tide = world.find('Tide');\ngame.onTick((dt) => { if (tide) tide.y += dt * 0.5; });`,
   'Trampolines': `// Any part named "Bounce" launches the player.\ngame.onStart(() => {\n  for (const pad of world.findAll('Bounce')) pad.onTouch((p) => p.launch(23));\n});`,
@@ -20,11 +22,11 @@ const API = `<h4>game</h4><code>game.onStart(fn)</code> runs once when play begi
 <h4>a part</h4><code>part.x / y / z</code> move it by setting these<br><code>part.width / height / depth</code>, <code>part.color</code> (hex), <code>part.visible</code>, <code>part.solid</code><br><code>part.onTouch((player, part) =&gt; ...)</code><br><code>part.destroy()</code>
 <h4>other</h4><code>ui.say('text', seconds)</code> show a message<br><code>console.log(...)</code> prints to the Output tab<br><code>color(r, g, b)</code> makes a hex colour, <code>random()</code> is 0 to 1`;
 
-export async function openStudio(root, id, onExit) {
+export async function openStudio(root, id, onExit, lite = false) {
   const prj = projectById(id); if (!prj) { location.hash = '#/create'; return () => { }; }
-  root.innerHTML = `<div class="studio"><div class="st-bar"><button class="btn ghost sm" id="sx">&larr; Exit</button><span class="st-logo">${LOGO_MARK}<b>Groblox Studio</b></span><input id="sname" class="in sm" value="${esc(prj.name)}" maxlength="40" aria-label="Project name"><span class="sp"></span><span class="saved" id="saved">Saved</span><button class="btn sm ghost" id="sundo">Undo</button><button class="btn sm" id="stest">Test play</button><button class="btn sm primary" id="spub">Publish</button></div>
-  <div class="st-main"><aside class="st-left"><div class="pnl-h">Add part</div><div class="addgrid">${KINDS.map(([k, l]) => `<button class="btn sm" data-add="${k}">${l}</button>`).join('')}</div><div class="pnl-h">Explorer <small id="pcount"></small></div><input id="exq" class="in sm exq" placeholder="Filter parts..." aria-label="Filter parts"><div id="explorer" class="explorer"></div></aside>
-  <section class="st-center"><div class="vp" id="vp"><div class="vp-hint">Drag the arrows to move or resize &middot; right-drag to look, plus W A S D Q E to fly &middot; scroll to zoom &middot; 1 2 3 switch tools &middot; F focuses</div></div>
+  root.innerHTML = `<div class="studio ${lite ? 'studio-lite' : ''}"><div class="st-bar"><button class="btn ghost sm" id="sx">&larr; Exit</button><span class="st-logo">${LOGO_MARK}<b>${lite ? 'Studio Lite' : 'Groblox Studio'}</b></span><input id="sname" class="in sm" value="${esc(prj.name)}" maxlength="40" aria-label="Project name"><a class="btn sm ghost studio-switch" href="#/${lite ? 'studio' : 'studio-lite'}/${prj.id}">Switch to ${lite ? 'Studio' : 'Studio Lite'}</a><span class="sp"></span><span class="saved" id="saved">Saved</span><button class="btn sm ghost" id="sundo">Undo</button><button class="btn sm" id="stest">${lite ? 'Play game' : 'Test play'}</button><button class="btn sm primary" id="spub">Publish</button></div>
+  <div class="st-main"><aside class="st-left">${lite ? '<div class="lite-welcome"><b>Let’s build!</b><small>Made for ages 6–12</small><span>Choose a piece, then drag it into place in your world.</span></div>' : ''}<div class="pnl-h">${lite ? 'Add a piece' : 'Add part'}</div><div class="addgrid">${ADD_KINDS.map(([k, l]) => `<button class="btn sm" data-add="${k}">${lite ? ({ block: '🧱 Block', lava: '🌋 Lava', checkpoint: '⭐ Checkpoint', goal: '🏁 Goal', coin: '🪙 Coin', spawn: '🚩 Start', decor: '🎨 Decor' }[k]) : l}</button>`).join('')}</div>${lite ? '<div class="pnl-h">Choose a colour</div><div class="lite-colors" aria-label="Part colours">' + ['#ff8a3d', '#ef476f', '#06d6a0', '#ffd166', '#5fb8ff', '#a78bfa', '#ffffff', '#2b2b2b'].map(c => `<button type="button" class="lite-color" data-color="${c}" style="--swatch:${c}" aria-label="Choose ${c}" title="Choose colour"></button>`).join('') + '</div><p class="lite-tip">Tip: click a block to select it. Drag to move it. Use Undo if you want to try again!</p>' : '<div class="studio-import"><button class="btn sm" id="obj-import">Import OBJ model</button><input id="obj-file" type="file" accept=".obj,text/plain" hidden><small>Geometry and object groups import; materials are replaced. Physics uses each object’s bounds.</small></div>'}<div class="pnl-h">Explorer <small id="pcount"></small></div><input id="exq" class="in sm exq" placeholder="Filter parts..." aria-label="Filter parts"><div id="explorer" class="explorer"></div></aside>
+  <section class="st-center"><div class="vp" id="vp"><div class="vp-hint">${lite ? 'Click a piece to select it · drag to move · right-drag to look · scroll to zoom' : 'Drag the arrows to move or resize &middot; right-drag to look, plus W A S D Q E to fly &middot; scroll to zoom &middot; 1 2 3 switch tools &middot; F focuses'}</div></div>
   <div class="st-code"><div class="tabs2"><button data-tab="script" class="on">Script</button><button data-tab="out">Output</button><button data-tab="api">API</button><select id="stpl" class="in sm"><option value="">Insert template&hellip;</option>${Object.keys(TEMPLATES).map(k => `<option>${esc(k)}</option>`).join('')}</select></div>
   <div class="tabp" id="tab-script"><div class="ed"><pre class="ed-hl" aria-hidden="true"></pre><textarea id="code" spellcheck="false" autocapitalize="off" aria-label="Game script"></textarea></div></div><div class="tabp hid" id="tab-out"><div id="outlog" class="outlog"><i>Run a test to see output here.</i></div></div><div class="tabp hid api" id="tab-api">${API}</div></div></section>
   <aside class="st-right"><div class="pnl-h">Properties</div><div id="props"></div><div class="pnl-h">World</div><label class="fl sm">Sky colour<input type="color" id="sky" value="${(prj.settings && prj.settings.sky) || '#9fd8ff'}"></label><label class="fl sm">Gravity<input type="number" id="grav" class="in sm" min="5" max="120" value="${(prj.settings && prj.settings.gravity) || 34}"></label></aside></div></div>`;
@@ -58,21 +60,56 @@ export async function openStudio(root, id, onExit) {
   }
   $('#exq').oninput = explorer;
   const fld = (k, l, v, st = 0.5) => `<label class="pf"><span>${l}</span><input class="in sm" type="number" step="${st}" data-p="${k}" value="${+(+v).toFixed(2)}"></label>`;
+  function exportOBJ(p) {
+    try {
+      const blob = new Blob([serializeOBJ(p)], { type: 'text/plain' }), url = URL.createObjectURL(blob), a = document.createElement('a');
+      a.href = url; a.download = (p.name || 'mesh').replace(/[^a-z0-9-_]+/gi, '-').replace(/^-|-$/g, '') + '.obj';
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000); toast('OBJ exported', 'good');
+    } catch (err) {
+      toast(err && err.message || 'Could not export this mesh.', 'bad');
+    }
+  }
   function props() {
     const p = find(sel), el = $('#props'); if (!p) { el.innerHTML = '<p class="muted pad">Select a part in the viewport or the Explorer.</p>'; return; }
-    const mv = p.move; el.innerHTML = `<label class="pf wide"><span>Name</span><input class="in sm" data-p="name" value="${esc(p.name)}" maxlength="30"></label><label class="pf wide"><span>Kind</span><select class="in sm" data-p="kind">${KINDS.map(([k, l]) => `<option value="${k}" ${p.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><div class="pg">${fld('x', 'X', p.x)}${fld('y', 'Y', p.y)}${fld('z', 'Z', p.z)}${fld('w', 'Width', p.w)}${fld('h', 'Height', p.h)}${fld('d', 'Depth', p.d)}</div><label class="pf wide"><span>Colour</span><input type="color" data-p="color" value="${esc(p.color)}"></label><label class="pf wide chk"><input type="checkbox" data-p="collide" ${p.collide ? 'checked' : ''}><span>Solid (can stand on it)</span></label><label class="pf wide chk"><input type="checkbox" data-p="mover" ${mv ? 'checked' : ''}><span>Moves back and forth</span></label>${mv ? `<div class="pg"><label class="pf"><span>Axis</span><select class="in sm" data-m="axis">${['x', 'y', 'z'].map(a => `<option ${mv.axis === a ? 'selected' : ''}>${a}</option>`).join('')}</select></label>${['amp:Distance', 'speed:Speed'].map(s => { const [k, l] = s.split(':'); return `<label class="pf"><span>${l}</span><input class="in sm" type="number" step="0.1" data-m="${k}" value="${mv[k]}"></label>`; }).join('')}</div>` : ''}<div class="btns pad"><button class="btn sm" id="pdup">Duplicate</button><button class="btn sm ghost danger" id="pdel">Delete</button></div>`;
+    const mv = p.move; el.innerHTML = `<label class="pf wide"><span>Name</span><input class="in sm" data-p="name" value="${esc(p.name)}" maxlength="30"></label><label class="pf wide"><span>Kind</span><select class="in sm" data-p="kind">${KINDS.map(([k, l]) => `<option value="${k}" ${p.kind === k ? 'selected' : ''}>${l}</option>`).join('')}</select></label><div class="pg">${fld('x', 'X', p.x)}${fld('y', 'Y', p.y)}${fld('z', 'Z', p.z)}${fld('w', 'Width', p.w)}${fld('h', 'Height', p.h)}${fld('d', 'Depth', p.d)}</div><label class="pf wide"><span>Colour</span><input type="color" data-p="color" value="${esc(p.color)}"></label><label class="pf wide chk"><input type="checkbox" data-p="collide" ${p.collide ? 'checked' : ''}><span>Solid (can stand on it)</span></label><label class="pf wide chk"><input type="checkbox" data-p="mover" ${mv ? 'checked' : ''}><span>Moves back and forth</span></label>${mv ? `<div class="pg"><label class="pf"><span>Axis</span><select class="in sm" data-m="axis">${['x', 'y', 'z'].map(a => `<option ${mv.axis === a ? 'selected' : ''}>${a}</option>`).join('')}</select></label>${['amp:Distance', 'speed:Speed'].map(s => { const [k, l] = s.split(':'); return `<label class="pf"><span>${l}</span><input class="in sm" type="number" step="0.1" data-m="${k}" value="${mv[k]}"></label>`; }).join('')}</div>` : ''}<div class="btns pad">${p.kind === 'mesh' && p.meshData ? '<button class="btn sm" id="pexport">Export OBJ</button>' : ''}<button class="btn sm" id="pdup">Duplicate</button><button class="btn sm ghost danger" id="pdel">Delete</button></div>`;
   }
   $('#props').addEventListener('change', e => {
     const p = find(sel); if (!p) return; const t = e.target; snap();
-    if (t.dataset.p) { const k = t.dataset.p; if (k === 'name') p.name = t.value.slice(0, 30) || 'Part'; else if (k === 'kind') { p.kind = t.value; const D = KIND_DEFAULT[p.kind]; p.collide = D.collide; rebuild(); } else if (k === 'color') p.color = t.value; else if (k === 'collide') p.collide = t.checked; else if (k === 'mover') { p.move = t.checked ? { axis: 'x', amp: 3, speed: 1, phase: 0 } : undefined; if (!t.checked) delete p.move; } else p[k] = ['w', 'h', 'd'].includes(k) ? Math.max(0.1, +t.value || 1) : (+t.value || 0); }
+    if (t.dataset.p) { const k = t.dataset.p; if (k === 'name') p.name = t.value.slice(0, 30) || 'Part'; else if (k === 'kind') { p.kind = t.value; const D = KIND_DEFAULT[p.kind]; p.collide = D.collide; if (p.kind !== 'mesh') delete p.meshData; rebuild(); } else if (k === 'color') p.color = t.value; else if (k === 'collide') p.collide = t.checked; else if (k === 'mover') { p.move = t.checked ? { axis: 'x', amp: 3, speed: 1, phase: 0 } : undefined; if (!t.checked) delete p.move; } else p[k] = ['w', 'h', 'd'].includes(k) ? Math.max(0.1, +t.value || 1) : (+t.value || 0); }
     else if (t.dataset.m) { const k = t.dataset.m; p.move[k] = k === 'axis' ? t.value : +t.value || 1; }
     refreshMesh(p); explorer(); props(); dirty();
   });
-  $('#props').addEventListener('click', e => { if (e.target.id === 'pdup') dup(); if (e.target.id === 'pdel') del(); });
+  $('#props').addEventListener('click', e => { if (e.target.id === 'pdup') dup(); if (e.target.id === 'pdel') del(); if (e.target.id === 'pexport') exportOBJ(find(sel)); });
   $('#explorer').addEventListener('click', e => { const l = e.target.closest('[data-lock]'); if (l) { const p = find(l.dataset.lock); if (p) { snap(); p.locked = !p.locked; dirty(); explorer(); plus && plus.gizmoVis(); } return; } if (e.target.closest('input')) return; const b = e.target.closest('[data-sel]'); if (b) select(b.dataset.sel); });
   $('#explorer').addEventListener('dblclick', e => { const sp = e.target.closest('.ex span'); if (!sp) return; const row = sp.closest('[data-sel]'), p = find(row.dataset.sel); if (!p) return; const inp = document.createElement('input'); inp.className = 'in sm ex-ren'; inp.value = p.name; inp.maxLength = 30; sp.replaceWith(inp); inp.focus(); inp.select(); let done = false; const fin = ok => { if (done) return; done = true; if (ok && inp.value.trim() && inp.value !== p.name) { snap(); p.name = inp.value.trim().slice(0, 30); dirty(); } explorer(); props(); }; inp.onkeydown = ev => { ev.stopPropagation(); if (ev.key === 'Enter') fin(true); else if (ev.key === 'Escape') fin(false); }; inp.onblur = () => fin(true); });
   const addPart = kind => { snap(); const D = KIND_DEFAULT[kind]; const p = { id: uidGen('p'), kind, name: KINDS.find(k => k[0] === kind)[1], x: Math.round(cam.tx), y: Math.round(cam.ty + (kind === 'coin' ? 2 : 0)), z: Math.round(cam.tz), w: D.w, h: D.h, d: D.d, color: D.color, collide: D.collide }; parts().push(p); addMesh(p); select(p.id); dirty(); };
   $$('[data-add]').forEach(b => b.onclick = () => addPart(b.dataset.add));
+  if (!lite) {
+    const objInput = $('#obj-file');
+    $('#obj-import').onclick = () => objInput.click();
+    objInput.onchange = async () => {
+      const file = objInput.files[0]; if (!file) return;
+      try {
+        const objects = parseOBJ(await file.text()), base = [Math.round(cam.tx), Math.round(cam.ty), Math.round(cam.tz)];
+        snap(); let last;
+        objects.forEach(object => {
+          const [w, h, d] = object.size;
+          const part = {
+            id: uidGen('p'), kind: 'mesh', name: object.name.slice(0, 30) || file.name.replace(/\.obj$/i, '').slice(0, 30),
+            x: base[0] + object.center[0], y: base[1] + object.center[1], z: base[2] + object.center[2],
+            w: Math.max(w, 0.1), h: Math.max(h, 0.1), d: Math.max(d, 0.1), color: '#5fb8ff', collide: true,
+            meshData: { vertices: object.vertices, indices: object.indices }
+          };
+          parts().push(part); addMesh(part); last = part;
+        });
+        select(last.id); dirty(); toast(`${objects.length} OBJ object${objects.length === 1 ? '' : 's'} imported`, 'good');
+      } catch (err) {
+        toast(err && err.message || 'Could not import this OBJ file.', 'bad');
+      } finally {
+        objInput.value = '';
+      }
+    };
+  }
   function dup() { const p = find(sel); if (!p) return; snap(); const c = JSON.parse(JSON.stringify(p)); c.id = uidGen('p'); c.x += 2; c.z += 2; parts().push(c); addMesh(c); select(c.id); dirty(); }
   function del() { const p = find(sel); if (!p) return; snap(); prj.parts = parts().filter(x => x !== p); const m = meshes.get(p.id); if (m && scene) scene.remove(m); meshes.delete(p.id); select(null); dirty(); }
   function applyState(o) { prj.parts = o.parts; prj.script = o.script; code.value = o.script; paintCode(); rebuild(); sel = null; select(null); dirty(); }
@@ -93,7 +130,7 @@ export async function openStudio(root, id, onExit) {
   function hit(e) { const { o, d } = rayDir(e); let best = null, bt = 1e9; for (const p of parts()) { const mn = [p.x - p.w / 2, p.y - p.h / 2, p.z - p.d / 2], mx = [p.x + p.w / 2, p.y + p.h / 2, p.z + p.d / 2]; let t0 = 0, t1 = 1e9, ok = true; for (let i = 0; i < 3; i++) { if (Math.abs(d[i]) < 1e-9) { if (o[i] < mn[i] || o[i] > mx[i]) { ok = false; break; } } else { let a = (mn[i] - o[i]) / d[i], b = (mx[i] - o[i]) / d[i]; if (a > b) [a, b] = [b, a]; t0 = Math.max(t0, a); t1 = Math.min(t1, b); if (t0 > t1) { ok = false; break; } } } if (ok && t0 < bt) { bt = t0; best = p; } } return best; }
   function planeHit(e, y) { const { o, d } = rayDir(e); if (Math.abs(d[1]) < 1e-6) return null; const t = (y - o[1]) / d[1]; return t > 0 ? [o[0] + d[0] * t, o[2] + d[2] * t] : null; }
   vp.addEventListener('pointerdown', e => { if (plus && plus.down(e)) return; vp.setPointerCapture(e.pointerId); const p = e.button === 0 ? hit(e) : null; if (p) { select(p.id); const h = planeHit(e, p.y); drag = { k: 'move', p, h, ox: p.x, oz: p.z, moved: false }; } else drag = { k: (e.button === 0 && !e.shiftKey) || e.button === 2 ? 'orbit' : 'pan', x: e.clientX, y: e.clientY }; if (!p && e.button === 0) { /* click empty deselects on release if no move */ drag.clear = true; } });
-  vp.addEventListener('pointermove', e => { if (plus && plus.move(e)) return; if (!drag) return; if (drag.k === 'move') { const h = planeHit(e, drag.p.y); if (!h || !drag.h) return; if (!drag.moved) { snap(); } drag.moved = true; drag.p.x = plus.sv(drag.ox + h[0] - drag.h[0]); drag.p.z = plus.sv(drag.oz + h[1] - drag.h[1]); refreshMesh(drag.p); props(); } else { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; if (Math.abs(dx) + Math.abs(dy) > 2) drag.clear = false; if (drag.k === 'orbit') { cam.yaw -= dx * 0.008; cam.pitch = Math.max(0.05, Math.min(1.5, cam.pitch + dy * 0.006)); } else { const s = cam.dist * 0.0016; cam.tx += (Math.cos(cam.yaw) * -dx) * s; cam.tz += (Math.sin(cam.yaw) * dx) * s; cam.tz += Math.cos(cam.yaw) * 0 + (-Math.cos(cam.yaw) * dy * s * 0) ; cam.ty += dy * s; } } });
+  vp.addEventListener('pointermove', e => { if (plus && plus.move(e)) return; if (!drag) return; if (drag.k === 'move') { const h = planeHit(e, drag.p.y); if (!h || !drag.h) return; if (!drag.moved) { snap(); } drag.moved = true; const roundMove = v => plus ? plus.sv(v) : Math.round(v * 2) / 2; drag.p.x = roundMove(drag.ox + h[0] - drag.h[0]); drag.p.z = roundMove(drag.oz + h[1] - drag.h[1]); refreshMesh(drag.p); props(); } else { const dx = e.clientX - drag.x, dy = e.clientY - drag.y; drag.x = e.clientX; drag.y = e.clientY; if (Math.abs(dx) + Math.abs(dy) > 2) drag.clear = false; if (drag.k === 'orbit') { cam.yaw -= dx * 0.008; cam.pitch = Math.max(0.05, Math.min(1.5, cam.pitch + dy * 0.006)); } else { const s = cam.dist * 0.0016; cam.tx += (Math.cos(cam.yaw) * -dx) * s; cam.tz += (Math.sin(cam.yaw) * dx) * s; cam.tz += Math.cos(cam.yaw) * 0 + (-Math.cos(cam.yaw) * dy * s * 0) ; cam.ty += dy * s; } } });
   vp.addEventListener('pointerup', () => { if (plus && plus.up()) return; if (drag && drag.k === 'move' && drag.moved) { dirty(); } if (drag && drag.clear) select(null); drag = null; });
   vp.addEventListener('wheel', e => { e.preventDefault(); cam.dist = Math.max(6, Math.min(240, cam.dist * (1 + e.deltaY * 0.001))); }, { passive: false });
   vp.addEventListener('contextmenu', e => e.preventDefault());
@@ -121,7 +158,14 @@ export async function openStudio(root, id, onExit) {
     modal({ title: pub ? 'Update your published game' : 'Publish your game', html: `<label class="fl">Title<input id="pt" class="in" maxlength="40" value="${esc(pub ? pub.title : prj.name)}"></label><label class="fl">Description<textarea id="pd" class="in" rows="3" maxlength="300">${esc(pub ? pub.desc : '')}</textarea></label><label class="fl">Genre<select id="pg" class="in">${GENRES.map(g => `<option ${pub && pub.genre === g ? 'selected' : ''}>${g}</option>`).join('')}</select></label><label class="fl">Publish under<select id="pgr" class="in"><option value="">Just me</option>${myG.map(g => `<option value="${g.id}" ${pub && pub.groupId === g.id ? 'selected' : ''}>${esc(g.name)}</option>`).join('')}</select></label>`, actions: [{ label: 'Cancel', onClick() { } }, { label: pub ? 'Update' : 'Publish', primary: true, onClick(m) { const t = m.querySelector('#pt').value.trim(); if (!nameOk(t)) { toast('Give your game a friendly title.', 'bad'); return false; } const data = { title: t, desc: m.querySelector('#pd').value.trim(), genre: m.querySelector('#pg').value, groupId: m.querySelector('#pgr').value || null, parts: JSON.parse(JSON.stringify(prj.parts)), script: prj.script, settings: prj.settings || {}, updated: Date.now() }; if (pub) Object.assign(pub, data); else { const g = { id: uidGen('pg'), creator: 'me', likes: 0, dislikes: 0, visits: 0, created: Date.now(), updated: Date.now(), ...data }; state.published.push(g); prj.publishedId = g.id; } save(); toast(pub ? 'Published update saved!' : 'Published! Find it in Discover.', 'good'); location.hash = '#/game/' + prj.publishedId; } }] });
   };
 
-  plus = studioPlus({ vp, cam, prj, parts, find, snap, select, getSel: () => sel, addMesh, refreshMesh, props, dirty, dup, del, hit, rayDir, getT: () => T, getScene: () => scene, getGrid: () => grid, redoStack, undoStack: undo, applyState, undo: doUndo, KIND_DEFAULT, isDead: () => dead });
+  if (lite) {
+    $('.lite-colors').addEventListener('click', e => {
+      const b = e.target.closest('[data-color]'), p = find(sel); if (!b || !p) return;
+      snap(); p.color = b.dataset.color; refreshMesh(p); explorer(); props(); dirty();
+    });
+  } else {
+    plus = studioPlus({ vp, cam, prj, parts, find, snap, select, getSel: () => sel, addMesh, refreshMesh, props, dirty, dup, del, hit, rayDir, getT: () => T, getScene: () => scene, getGrid: () => grid, redoStack, undoStack: undo, applyState, undo: doUndo, KIND_DEFAULT, isDead: () => dead });
+  }
   explorer(); props(); if (!parts().length) toast('Your project is empty. Add a part to begin.'); initGL();
   return () => { dead = true; plus && plus.dispose(); cancelAnimationFrame(raf); removeEventListener('keydown', keyh); try { renderer && renderer.dispose(); } catch (e) { } };
 }

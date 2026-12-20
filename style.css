@@ -201,3 +201,34 @@ kbd{font:600 11px "JetBrains Mono",monospace;background:rgba(255,255,255,.2);bor
 .kt{width:100%;border-collapse:collapse}.kt td{padding:6px 8px;border-bottom:1px solid var(--line);font-size:14px}.kt td:first-child{white-space:nowrap}.kt kbd{background:#e3f1e6;color:var(--ink);margin:0}
 @media(max-width:900px){.studio .st-main{grid-template-columns:1fr}}
 .studio .rt-fail{color:var(--st)}.studio .rt-fail h3,.studio .rt-fail p{color:var(--st)}
+.studio-import{display:flex;flex-direction:column;gap:6px;padding:8px 10px 12px}
+.studio-import small{color:var(--sm);font-size:11px;line-height:1.4}
+
+/* Beginner-friendly visual builder; both modes edit the same saved project. */
+.studio-lite .st-main{grid-template-columns:260px minmax(0,1fr)}
+.studio-lite .st-right,.studio-lite .st-code,.studio-lite .st-rib{display:none}
+.studio-lite .st-left{padding-bottom:12px}
+.studio-lite .lite-welcome{display:flex;flex-direction:column;gap:4px;padding:14px 14px 12px;color:var(--st)}
+.studio-lite .lite-welcome b{font-size:20px}
+.studio-lite .lite-welcome span,.studio-lite .lite-tip{font-size:13px;line-height:1.45;color:var(--sm)}
+.studio-lite .addgrid{grid-template-columns:1fr;gap:7px;padding:10px}
+.studio-lite .addgrid .btn{min-height:42px;text-align:left;padding:8px 12px;font-size:15px;font-weight:800}
+.studio-lite .lite-colors{display:grid;grid-template-columns:repeat(4,42px);gap:10px;padding:12px}
+.studio-lite .lite-color{width:42px;height:42px;border:2px solid rgba(255,255,255,.55);border-radius:12px;background:var(--swatch);cursor:pointer}
+.studio-lite .lite-color:hover,.studio-lite .lite-color:focus-visible{outline:3px solid #fff;outline-offset:2px}
+.studio-lite .lite-tip{margin:2px 12px 12px}
+.studio-lite .ex{padding:9px 10px 9px 18px;font-size:14px}
+.studio-lite .ex small,.studio-lite .ex .lk,.studio-lite .exq{display:none}
+.studio-lite .studio-switch{white-space:nowrap}
+@media(max-width:900px){
+ .studio-lite .st-main{grid-template-columns:260px minmax(0,1fr);grid-template-rows:minmax(0,1fr);overflow:hidden}
+ .studio-lite .st-left{display:block;max-height:none;overflow:auto}
+ .studio-lite .st-center{min-height:0}
+ body.in-studio .studio-lite{height:100vh;min-height:0}
+}
+@media(max-width:640px){
+ .studio-lite .st-main{grid-template-columns:1fr;grid-template-rows:minmax(210px,auto) minmax(320px,1fr);overflow:auto}
+ .studio-lite .st-left{max-height:260px}
+ .studio-lite .st-center{min-height:360px}
+ .studio-lite .st-bar .studio-switch{display:none}
+}
