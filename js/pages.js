@@ -29,7 +29,7 @@ export function home() {
   const dailyDone = state.lastDaily === new Date().toDateString();
   const rec = gs.slice().sort((a, b) => (S.hash(b.id + state.me.name) % 100) - (S.hash(a.id + state.me.name) % 100));
   const bub = u => `<a class="fbub" href="#/profile/${u.id}"><span class="av"><canvas data-av="${u.id}" width="40" height="80"></canvas><em class="dot ${u.status === 'playing' ? 'play' : u.status === 'online' ? 'on' : ''}"></em></span><b>${esc(u.name)}</b><small>${u.status === 'playing' ? esc(u.playing || 'Playing') : u.status === 'online' ? 'Online' : 'Offline'}</small></a>`;
-  return `<div class="hello"><span class="av big"><canvas data-av="me" width="100" height="200"></canvas></span><h1>Hello, ${esc(state.me.name)}</h1><button class="btn ${dailyDone ? 'ghost' : 'gold'}" data-act="daily" ${dailyDone ? 'disabled' : ''}>${dailyDone ? 'Daily reward claimed' : 'Claim 50 G$ daily reward'}</button></div>
+  return `<div class="hello"><span class="av big"><canvas data-av="me" width="100" height="200"></canvas></span><div class="hello-copy"><h1>Hello, ${esc(state.me.name)}</h1><p>Pick up where you left off.</p></div><button class="btn ${dailyDone ? 'ghost' : 'gold'}" data-act="daily" ${dailyDone ? 'disabled' : ''}>${dailyDone ? 'Daily reward claimed' : 'Claim 50 G$ daily reward'}</button></div>
   <section class="rowx"><div class="rowx-h"><h2>Friends (${fr.length})</h2><a href="#/friends">See all</a></div><div class="hscroll fbubs"><a class="fbub add" href="#/friends"><span class="av plus">+</span><b>Add friends</b></a>${fr.map(bub).join('')}</div></section>
   ${played.length ? row('Continue', played.slice(0, 8).map(gcard).join('')) : ''}
   ${row('Recommended for you', rec.slice(0, 8).map(gcard).join(''), '<a href="#/discover">See all</a>')}
